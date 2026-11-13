@@ -1,0 +1,75 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+[RequireComponent(typeof(Camera))]
+public class BlackHoleRenderer : MonoBehaviour
+{
+    private const int THREAD_GROUP_SIZE = 8;
+    private const string KERNEL_NAME = "CSMain";
+
+    public ComputeShader Tracer;
+    public RawImage Display;
+    [Range(0.25f, 1f)] public float RenderScale = 0.5f;
+
+    private Camera cam;
+    private RenderTexture target;
+    private int kernel;
+
+    private void Start()
+    {
+        cam = GetComponent<Camera>();
+        kernel = Tracer.FindKernel(KERNEL_NAME);
+    }
+
+    private void LateUpdate()
+    {
+        EnsureTarget();
+        SetParameters();
+
+        int groupsX = Mathf.CeilToInt(target.width / (float)THREAD_GROUP_SIZE);
+        int groupsY = Mathf.CeilToInt(target.height / (float)THREAD_GROUP_SIZE);
+        Tracer.Dispatch(kernel, groupsX, groupsY, 1);
+    }
+
+    private void OnDestroy()
+    {
+        if (target != null)
+        {
+            target.Release();
+        }
+    }
+
+    private void EnsureTarget()
+    {
+        int width = Mathf.Max(1, Mathf.RoundToInt(Screen.width * RenderScale));
+        int height = Mathf.Max(1, Mathf.RoundToInt(Screen.height * RenderScale));
+
+        if (target != null && target.width == width && target.height == height)
+        {
+            return;
+        }
+        if (target != null)
+        {
+            target.Release();
+        }
+
+        target = new RenderTexture(width, height, 0, RenderTextureFormat.ARGBHalf);
+        target.enableRandomWrite = true;
+        target.Create();
+        Display.texture = target;
+    }
+
+    private void SetParameters()
+    {
+        Transform camTransform = cam.transform;
+
+        Tracer.SetTexture(kernel, "Result", target);
+        Tracer.SetVector("_CamPos", camTransform.position);
+        Tracer.SetVector("_CamRight", camTransform.right);
+        Tracer.SetVector("_CamUp", camTransform.up);
+        Tracer.SetVector("_CamForward", camTransform.forward);
+        Tracer.SetFloat("_TanHalfFov", Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad));
+        Tracer.SetFloat("_Aspect", (float)target.width / target.height);
+        Tracer.SetVector("_Resolution", new Vector2(target.width, target.height));
+    }
+}
