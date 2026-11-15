@@ -11,12 +11,10 @@ static const float SCHWARZSCHILD_RADIUS = 0.5;
 // In isotropic coordinates, the event horizon is at rs / 4.
 static const float HORIZON_RADIUS = SCHWARZSCHILD_RADIUS * 0.25;
 
-// static const float ESCAPE_RADIUS = 40.0;
-// // static const int MAX_STEPS = 10000;
-// static const int MAX_STEPS = 20000;
+static const float ESCAPE_RADIUS = 40.0;
+// static const int MAX_STEPS = 10000;
+static const int MAX_STEPS = 20000;
 
-static const float ESCAPE_RADIUS = 1000.0;
-static const int MAX_STEPS = 400000;
 // Calculate the spatial bending acceleration of a light ray.
 //
 // This is derived from the optical refractive index of
@@ -71,12 +69,7 @@ RayResult TraceSchwarzschild(float3 rayOrigin, float3 rayDirection)
         }
 
         // Adaptive integration step.
-        // float stepSize = clamp(r * 0.02, 0.002, 0.08);
-        // float stepSize = 0.5 * clamp(r * 0.02, 0.002, 0.08);
-        // float stepSize = 0.125 * clamp(r * 0.02, 0.002, 0.08);
-        float stepSize = 0.0625 * clamp(r * 0.02, 0.002, 0.08);
-
-        // First evaluation of the acceleration.
+        float stepSize = 0.0625 * clamp(r * 0.02, 0.002, 0.08);        // First evaluation of the acceleration.
         float3 acceleration1 =
             GravitationalAcceleration(position, direction);
 

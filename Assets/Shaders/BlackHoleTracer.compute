@@ -206,6 +206,35 @@ float3 DebugSky(float3 direction)
 // Result[id.xy] = float4(color, 1.0);
 // }
 
+float3 DebugGridSky(float3 direction)
+{
+    direction = normalize(direction);
+
+    float longitude = atan2(direction.z, direction.x);
+    float latitude = asin(clamp(direction.y, -1.0, 1.0));
+
+    float2 uv = float2(
+        longitude / (2.0 * PI) + 0.5,
+        latitude / PI + 0.5
+    );
+
+    float2 grid = uv * float2(24.0, 12.0);
+
+    float2 cell = abs(frac(grid) - 0.5);
+
+    float lineX = smoothstep(0.46, 0.49, cell.x);
+    float lineY = smoothstep(0.46, 0.49, cell.y);
+
+    float lines = max(lineX, lineY);
+
+    float3 background = float3(0.015, 0.025, 0.06);
+    float3 gridColor = float3(0.3, 0.8, 1.0);
+
+    return lerp(background, gridColor, lines);
+}
+
+
+
 [numthreads(8, 8, 1)]
 void CSMain(uint3 id : SV_DispatchThreadID)
 {
@@ -213,20 +242,44 @@ void CSMain(uint3 id : SV_DispatchThreadID)
         id.y >= (uint)_Resolution.y)
         return;
 
-    // Sweep impact parameters from 1.28 to 1.32.
-    float b = 1.2988 + (id.x + 0.5) /
-          _Resolution.x * 0.0005;
+    // Pixel center and normalized screen coordinates.
+    float2 pixel = float2(id.xy) + 0.5;
+    float2 uv = pixel / _Resolution;
+    float2 screenPos = uv * 2.0 - 1.0;
 
-    int result = TestRayImpactParameter(b);
+    // Generate the perspective camera ray.
+    float x = screenPos.x * _Aspect * _TanHalfFov;
+    float y = screenPos.y * _TanHalfFov;
+
+    float3 rayDirection = normalize(
+        _CamForward +
+        _CamRight * x +
+        _CamUp * y
+    );
+
+    // Trace the ray through Schwarzschild spacetime.
+    RayResult result = TraceSchwarzschild(
+        _CamPos,
+        rayDirection
+    );
 
     float3 color;
 
-    if (result == 0)
-        color = float3(0.0, 0.0, 0.0); // Captured
-    else if (result == 1)
-        color = float3(1.0, 1.0, 1.0); // Escaped
+    if (result.HitType == HIT_HORIZON)
+    {
+        // Rays captured by the black hole.
+        color = float3(0.0, 0.0, 0.0);
+    }
+    else if (result.HitType == HIT_TIMEOUT)
+    {
+        // Diagnostic color: integration did not finish.
+        color = float3(1.0, 0.0, 1.0);
+    }
     else
-        color = float3(1.0, 0.0, 1.0); // Timeout
+    {
+        // Visualize the final direction of escaped rays.
+        // This is a temporary sky diagnostic, not final sky shading.
+        color = DebugGridSky(result.SkyDir);    }
 
     Result[id.xy] = float4(color, 1.0);
 }
