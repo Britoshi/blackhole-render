@@ -6,6 +6,7 @@
 #define HIT_HORIZON 0
 #define HIT_DISK    1
 #define HIT_SKY     2
+#define HIT_TIMEOUT 3
 
 float3 _CamPos;
 float3 _CamRight;
