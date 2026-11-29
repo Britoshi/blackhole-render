@@ -9,11 +9,15 @@ public class BlackHoleRenderer : MonoBehaviour
 
     public ComputeShader Tracer;
     public RawImage Display;
-    [Range(0.25f, 1f)] public float RenderScale = 0.5f;
+    // [Range(0.25f, 1f)] public float RenderScale = 0.25f;
+    [Range(0.25f, 1f)] public float RenderScale = 1f;
+    [Range(1, 3)] public int SamplesPerAxis = 2;
+    public float Exposure = 1f;
 
     private Camera cam;
     private RenderTexture target;
     private int kernel;
+    
 
     private void Start()
     {
@@ -71,5 +75,8 @@ public class BlackHoleRenderer : MonoBehaviour
         Tracer.SetFloat("_TanHalfFov", Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad));
         Tracer.SetFloat("_Aspect", (float)target.width / target.height);
         Tracer.SetVector("_Resolution", new Vector2(target.width, target.height));
+        Tracer.SetFloat("_DiskTime", Time.time);
+        Tracer.SetInt("_SamplesPerAxis", SamplesPerAxis);
+        Tracer.SetFloat("_Exposure", Exposure);
     }
 }
