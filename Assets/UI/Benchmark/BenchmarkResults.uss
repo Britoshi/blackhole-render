@@ -1,0 +1,107 @@
+.benchmark-results {
+    --color-bg: rgb(10, 12, 18);
+    --color-text: rgb(232, 236, 244);
+    --color-muted: rgb(138, 147, 166);
+    --color-accent: rgb(255, 181, 71);
+    --color-warning: rgb(255, 122, 89);
+    --color-rule: rgba(255, 255, 255, 0.08);
+    --color-row-alt: rgba(255, 255, 255, 0.04);
+
+    flex-grow: 1;
+    padding: 24px;
+    background-color: var(--color-bg);
+    color: var(--color-text);
+}
+
+.results-title {
+    font-size: 28px;
+    -unity-font-style: bold;
+    color: var(--color-accent);
+    margin-bottom: 4px;
+}
+
+.results-subtitle {
+    color: var(--color-muted);
+    white-space: normal;
+    margin-bottom: 8px;
+}
+
+.results-warnings {
+    color: var(--color-warning);
+    white-space: normal;
+    margin-bottom: 12px;
+}
+
+.hidden {
+    display: none;
+}
+
+.results-table {
+    flex-grow: 1;
+}
+
+.results-row {
+    flex-direction: row;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--color-rule);
+}
+
+.results-row--alt {
+    background-color: var(--color-row-alt);
+}
+
+.results-row--header {
+    -unity-font-style: bold;
+    color: var(--color-muted);
+    border-bottom-color: var(--color-accent);
+}
+
+.results-row--skipped {
+    color: var(--color-muted);
+}
+
+.results-cell {
+    flex-grow: 1;
+    flex-basis: 0;
+    font-size: 14px;
+    padding-left: 6px;
+    padding-right: 6px;
+    -unity-text-align: middle-right;
+    white-space: normal;
+}
+
+.results-cell--name {
+    flex-grow: 2;
+    -unity-text-align: middle-left;
+}
+
+.results-cell--status {
+    flex-grow: 2;
+    -unity-text-align: middle-left;
+}
+
+.results-footer {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 12px;
+}
+
+.results-path {
+    flex-grow: 1;
+    flex-shrink: 1;
+    color: var(--color-muted);
+    white-space: normal;
+}
+
+.run-again-button {
+    color: var(--color-bg);
+    background-color: var(--color-accent);
+    border-width: 0;
+    -unity-font-style: bold;
+    padding-left: 16px;
+    padding-right: 16px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+}

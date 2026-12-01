@@ -1,0 +1,15 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="BenchmarkResults.uss" />
+    <ui:VisualElement name="resultsRoot" class="benchmark-results">
+        <ui:Label name="titleLabel" text="Black Hole Benchmark" class="results-title" />
+        <ui:Label name="summaryLabel" class="results-subtitle" />
+        <ui:Label name="warningsLabel" class="results-warnings" />
+        <ui:ScrollView name="resultsTable" class="results-table">
+            <ui:VisualElement name="rowsContainer" />
+        </ui:ScrollView>
+        <ui:VisualElement name="footer" class="results-footer">
+            <ui:Label name="pathLabel" class="results-path" />
+            <ui:Button name="runAgainButton" text="Run again" class="run-again-button" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
