@@ -133,6 +133,7 @@ GameObject:
   - component: {fileID: 330585547}
   - component: {fileID: 330585548}
   - component: {fileID: 330585549}
+  - component: {fileID: 330585550}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -273,6 +274,8 @@ MonoBehaviour:
   Tracer: {fileID: 7200000, guid: 434978acab2ee9846bd617ff5c5d3370, type: 3}
   Display: {fileID: 737331529}
   RenderScale: 0.5
+  SamplesPerAxis: 2
+  Exposure: 1
 --- !u!114 &330585549
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -288,6 +291,23 @@ MonoBehaviour:
   target: {fileID: 1435470294}
   distance: 10
   orbitSpeed: 3
+--- !u!114 &330585550
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 330585543}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7155bb3b3afdb4c38b0bc7c8a21c0a6f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BlackHoleBakedRenderer
+  Baked: {fileID: 7200000, guid: b5d41b37089564b7d9daa3eea63b7a60, type: 3}
+  Display: {fileID: 0}
+  RenderScale: 0.75
+  SamplesPerAxis: 2
+  Exposure: 0.6
 --- !u!1 &737331527
 GameObject:
   m_ObjectHideFlags: 0

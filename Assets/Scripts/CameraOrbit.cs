@@ -96,8 +96,8 @@ public class CameraOrbit : MonoBehaviour
     public float distance = 10f;
     public float orbitSpeed = 0.15f;   // degrees per pixel
 
-    private float yaw;
-    private float pitch = 15f;         // positive = camera above the disk plane
+    public float yaw;
+    public float pitch = 15f;         // positive = camera above the disk plane
 
     void LateUpdate()
     {
@@ -111,7 +111,8 @@ public class CameraOrbit : MonoBehaviour
             yaw   += mouseDelta.x * orbitSpeed;
             pitch -= mouseDelta.y * orbitSpeed;
 
-            pitch = Mathf.Clamp(pitch, -80f, 80f);
+            // pitch = Mathf.Clamp(pitch, -80f, 80f);
+            pitch = Mathf.Clamp(pitch, -89f, 89f);
         }
 
         // Scroll to zoom.
