@@ -1,0 +1,39 @@
+
+#pragma kernel CSMain
+
+#include "KerrGeodesic.hlsl"
+
+RWStructuredBuffer<float4> Results;
+
+[numthreads(3, 1, 1)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= 3)
+        return;
+
+    float radius = HORIZON_RADIUS * 1.02;
+    float3 position = float3(0, 0, -radius);
+
+    // Three outward launch angles.
+    float angle = id.x == 0 ? 0.0 :
+                  id.x == 1 ? 2.0 : 10.0;
+
+    float radiansAngle = radians(angle);
+
+    float3 direction = normalize(float3(
+        sin(radiansAngle),
+        0,
+        -cos(radiansAngle)
+    ));
+
+    RayResult result = TraceSchwarzschild(
+        position, direction
+    );
+
+    Results[id.x] = float4(
+        radius,
+        result.HitType,
+        0,
+        0
+    );
+}

@@ -13,7 +13,15 @@ static const float HORIZON_RADIUS = SCHWARZSCHILD_RADIUS * 0.25;
 
 static const float ESCAPE_RADIUS = 40.0;
 // static const int MAX_STEPS = 10000;
-static const int MAX_STEPS = 20000;
+ static const int MAX_STEPS = 20000;
+ static const float STEP_SCALE = 0.0625;
+
+// static const float STEP_SCALE = 0.03125;
+//static const int MAX_STEPS = 40000;
+
+//static const int MAX_STEPS = 80000;
+//static const float STEP_SCALE = 0.015625;
+
 
 // Calculate the spatial bending acceleration of a light ray.
 //
@@ -69,7 +77,8 @@ RayResult TraceSchwarzschild(float3 rayOrigin, float3 rayDirection)
         }
 
         // Adaptive integration step.
-        float stepSize = 0.0625 * clamp(r * 0.02, 0.002, 0.08);        // First evaluation of the acceleration.
+        // float stepSize = 0.0625 * clamp(r * 0.02, 0.002, 0.08);        // First evaluation of the acceleration.
+        float stepSize = STEP_SCALE * clamp(r * 0.02, 0.002, 0.08);
         float3 acceleration1 =
             GravitationalAcceleration(position, direction);
 

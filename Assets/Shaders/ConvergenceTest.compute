@@ -1,0 +1,42 @@
+
+#pragma kernel CSMain
+
+#include "KerrGeodesic.hlsl"
+
+RWStructuredBuffer<float4> Results;
+
+[numthreads(3, 1, 1)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= 3)
+        return;
+
+    float b = id.x == 0 ? 1.6 :
+              id.x == 1 ? 2.0 : 3.0;
+
+    float3 origin = float3(0.0, 1.0, -10.0);
+
+    float r0 = length(origin);
+    float a = SCHWARZSCHILD_RADIUS * 0.25;
+    float q = a / r0;
+
+    float n = pow(1.0 + q, 3.0) / (1.0 - q);
+    float sinAlpha = b / (n * r0);
+
+    float3 radial = normalize(origin);
+    float3 tangent = float3(1.0, 0.0, 0.0);
+
+    float3 direction = normalize(
+        -sqrt(1.0 - sinAlpha * sinAlpha) * radial
+        + sinAlpha * tangent
+    );
+
+    RayResult result = TraceSchwarzschild(origin, direction);
+
+    Results[id.x] = float4(
+        result.HitType,
+        result.SkyDir.x,
+        result.SkyDir.y,
+        result.SkyDir.z
+    );
+}

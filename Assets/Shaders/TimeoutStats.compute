@@ -1,0 +1,71 @@
+
+#pragma kernel CSMain
+
+#include "KerrGeodesic.hlsl"
+
+RWStructuredBuffer<float2> Results;
+
+int _Width;
+int _Height;
+
+[numthreads(8, 8, 1)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= _Width || id.y >= _Height)
+        return;
+
+    float2 uv = (float2(id.xy) + 0.5) /
+                float2(_Width, _Height) * 2.0 - 1.0;
+
+    float3 direction = normalize(
+        _CamForward +
+        _CamRight * uv.x * _Aspect * _TanHalfFov +
+        _CamUp * uv.y * _TanHalfFov
+    );
+
+    float3 position = _CamPos;
+    int hit = HIT_TIMEOUT;
+    int steps = 0;
+
+    for (int i = 0; i < MAX_STEPS; i++)
+    {
+        float r = length(position);
+
+        if (r <= HORIZON_RADIUS * 1.01)
+        {
+            hit = HIT_HORIZON;
+            break;
+        }
+
+        if (r >= ESCAPE_RADIUS &&
+            dot(position, direction) > 0)
+        {
+            hit = HIT_SKY;
+            break;
+        }
+
+        float stepSize = STEP_SCALE *
+            clamp(r * 0.02, 0.002, 0.08);
+
+        float3 a = GravitationalAcceleration(
+            position, direction);
+
+        float3 midDir = normalize(
+            direction + 0.5 * stepSize * a);
+
+        float3 midPos = position +
+            0.5 * stepSize * direction;
+
+        float3 midA = GravitationalAcceleration(
+            midPos, midDir);
+
+        position += stepSize * midDir;
+        direction = normalize(
+            direction + stepSize * midA);
+
+        steps++;
+    }
+
+    Results[id.y * _Width + id.x] =
+        float2(hit, steps);
+}

@@ -117,32 +117,33 @@ float3 DebugSky(float3 direction)
 //     Result[id.xy] = float4(color, 1.0);
 // }
 
-// [numthreads(8, 8, 1)]
-// void CSMain(uint3 id : SV_DispatchThreadID)
-// {
-//     if (id.x >= (uint)_Resolution.x ||
-//         id.y >= (uint)_Resolution.y)
-//         return;
+ [numthreads(8, 8, 1)]
+ void CSMain_BoundaryTest(uint3 id : SV_DispatchThreadID)
+ {
+     if (id.x >= (uint)_Resolution.x ||
+         id.y >= (uint)_Resolution.y)
+         return;
+         
 
-//     // Sweep impact parameters horizontally from 0 to 2.5.
-//     // float b = (id.x + 0.5) / _Resolution.x * 2.5;
-//     // float b = 1.20 + (id.x + 0.5) / _Resolution.x * 0.20;
-//     // float b = 1.295 + (id.x + 0.5) / _Resolution.x * 0.010;
-//     float b = 1.2985 + (id.x + 0.5) / _Resolution.x * 0.001;
+     // Sweep impact parameters horizontally from 0 to 2.5.
+     // float b = (id.x + 0.5) / _Resolution.x * 2.5;
+     // float b = 1.20 + (id.x + 0.5) / _Resolution.x * 0.20;
+     // float b = 1.295 + (id.x + 0.5) / _Resolution.x * 0.010;
+     float b = 1.2985 + (id.x + 0.5) / _Resolution.x * 0.001;
 
-//     int result = TestRayImpactParameter(b);
+     int result = TestRayImpactParameter(b);
 
-//     float3 color;
+     float3 color;
 
-//     if (result == 0)
-//         color = float3(0.0, 0.0, 0.0); // Captured
-//     else if (result == 1)
-//         color = float3(1.0, 1.0, 1.0); // Escaped
-//     else
-//         color = float3(1.0, 0.0, 1.0); // Timeout
+     if (result == 0)
+         color = float3(0.0, 0.0, 0.0); // Captured
+     else if (result == 1)
+         color = float3(1.0, 1.0, 1.0); // Escaped
+     else
+         color = float3(1.0, 0.0, 1.0); // Timeout
 
-//     Result[id.xy] = float4(color, 1.0);
-// }
+     Result[id.xy] = float4(color, 1.0);
+ }
 // [numthreads(8, 8, 1)]
 // void CSMain(uint3 id : SV_DispatchThreadID)
 // {
