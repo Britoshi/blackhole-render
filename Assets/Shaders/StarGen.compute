@@ -1,0 +1,147 @@
+// StarGen.compute
+// Generates every star directly on the GPU. Nothing is built on the CPU and nothing is uploaded.
+// One star = 16 bytes: uint4 { position.xyz as float bits, packed (luminance f16 | temperature u16) }.
+
+#pragma kernel Generate
+
+RWStructuredBuffer<uint4> _Stars;
+
+uint  _Count;
+uint  _Seed;
+uint  _Shape;          // 0 = sky sphere, 1 = filled volume, 2 = spiral galaxy
+uint  _ThreadsPerRow;  // groupsX * 256, so we can dispatch past the 65535 group limit
+float _Radius;
+float _MinLuminance;   // faintest star
+float _MaxLuminance;   // caps the power law tail
+float _BandFraction;   // sky sphere: share of stars packed into a Milky Way style band
+uint  _Arms;           // galaxy
+float _ArmTightness;   // galaxy: 1 / tan(pitch angle) of the log spiral
+float _Thickness;      // galaxy: disk half height as a fraction of radius
+float _BulgeFraction;  // galaxy
+
+static const float PI = 3.14159265;
+
+// PCG hash (Jarzynski and Olano 2020). Stateless, so every star is reproducible from (seed, index).
+uint Hash(uint v)
+{
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+
+// Uniform in (0, 1]. Never zero, so log(u) and pow(u, negative) are safe.
+float Rand(inout uint s)
+{
+    s = Hash(s);
+    return ((s >> 8) + 1) * (1.0 / 16777216.0);
+}
+
+float Gaussian(inout uint s)
+{
+    float u1 = Rand(s);
+    float u2 = Rand(s);
+    return sqrt(-2.0 * log(u1)) * cos(2.0 * PI * u2);
+}
+
+float3 DirectionFromHeight(float y, float phi)
+{
+    float r = sqrt(saturate(1.0 - y * y));
+    return float3(r * cos(phi), y, r * sin(phi));
+}
+
+float3 RandomDirection(inout uint s)
+{
+    float y = 1.0 - 2.0 * Rand(s);
+    return DirectionFromHeight(y, 2.0 * PI * Rand(s));
+}
+
+float3 SkySphere(inout uint s)
+{
+    float3 d;
+    if (Rand(s) < _BandFraction)
+    {
+        // Squash toward a great circle, then tilt it, so the sky gets a band like the Milky Way.
+        float y = clamp(Gaussian(s) * 0.08, -1.0, 1.0);
+        d = DirectionFromHeight(y, 2.0 * PI * Rand(s));
+        const float BAND_TILT = 1.0;
+        float c = cos(BAND_TILT), sn = sin(BAND_TILT);
+        d = float3(d.x, d.y * c - d.z * sn, d.y * sn + d.z * c);
+    }
+    else
+    {
+        d = RandomDirection(s);
+    }
+    return d * _Radius;
+}
+
+float3 Volume(inout uint s)
+{
+    // Cube root keeps density uniform through the ball instead of piling up in the middle.
+    return RandomDirection(s) * (_Radius * pow(Rand(s), 1.0 / 3.0));
+}
+
+float3 Galaxy(inout uint s, out bool inBulge)
+{
+    inBulge = Rand(s) < _BulgeFraction;
+    if (inBulge)
+    {
+        float3 g = float3(Gaussian(s), Gaussian(s), Gaussian(s));
+        return g * _Radius * float3(0.12, 0.07, 0.12);
+    }
+
+    // Exponential disk: dense core, long faint outskirts.
+    float scale = _Radius * 0.3;
+    float r = -log(Rand(s)) * scale;
+
+    float theta;
+    if (Rand(s) < 0.7)
+    {
+        // Logarithmic spiral arms with angular scatter. Scatter widens toward the center,
+        // otherwise every arm collapses onto the same narrow wedge and the core looks streaky.
+        uint arm = min((uint)(Rand(s) * _Arms), _Arms - 1);
+        float spread = 0.3 + 2.0 * exp(-r / (0.3 * scale));
+        theta = arm * (2.0 * PI / _Arms)
+              + _ArmTightness * log(r / scale + 0.05)
+              + Gaussian(s) * spread;
+    }
+    else
+    {
+        // The rest fill the space between arms.
+        theta = 2.0 * PI * Rand(s);
+    }
+
+    float h = Gaussian(s) * _Thickness * _Radius * exp(-r / _Radius);
+    return float3(r * cos(theta), h, r * sin(theta));
+}
+
+[numthreads(256, 1, 1)]
+void Generate(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.x + id.y * _ThreadsPerRow;
+    if (i >= _Count)
+        return;
+
+    uint s = Hash(i ^ Hash(_Seed));
+
+    bool inBulge = false;
+    float3 p;
+    if (_Shape == 0)      p = SkySphere(s);
+    else if (_Shape == 1) p = Volume(s);
+    else                  p = Galaxy(s, inBulge);
+
+    // Power law: count of stars brighter than L goes like L^-1.5, the classic result for stars
+    // spread evenly in space. Gives a haze of faint stars and a handful of bright ones.
+    float lum = min(_MinLuminance * pow(Rand(s), -1.0 / 1.5), _MaxLuminance);
+
+    float kelvin;
+    float pick = Rand(s);
+    //We could just get rid of this portion if we dont want different colors.
+    if (inBulge)          kelvin = lerp(2800.0, 5200.0, Rand(s));               // old, red core
+    else if (pick < 0.05) kelvin = lerp(10000.0, 30000.0, Rand(s));             // rare hot blue
+    else                  kelvin = lerp(2800.0, 7500.0, pow(Rand(s), 1.5));     // mostly warm
+
+    uint tempBits = (uint)(saturate((kelvin - 1000.0) / 39000.0) * 65535.0 + 0.5);
+    uint packed = (f32tof16(lum) & 0xFFFFu) | (tempBits << 16);
+
+    _Stars[i] = uint4(asuint(p), packed);
+}
