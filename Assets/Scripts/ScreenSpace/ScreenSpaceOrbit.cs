@@ -12,7 +12,7 @@ public class ScreenSpaceOrbit : MonoBehaviour
     void Start()
     {
         // setting the initial position where the camera starts
-        transform.position = new Vector3(0,0, -orbitRadius);
+        transform.position = new Vector3(0,100, -orbitRadius);
     }
 
     // Update is called once per frame
@@ -20,6 +20,7 @@ public class ScreenSpaceOrbit : MonoBehaviour
     {
         //                      position          rotating axis  speed  
         transform.RotateAround(new Vector3(0,0,0), Vector3.up, orbitSpeed * Time.deltaTime);
+        Shader.SetGlobalFloat("_CameraZAngle", transform.eulerAngles.z);
         
     }
 }

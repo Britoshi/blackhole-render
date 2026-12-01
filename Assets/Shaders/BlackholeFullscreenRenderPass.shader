@@ -62,7 +62,7 @@ Shader "Custom/BlackholeFullscreenRenderPass"
                     }
                     else
                     { 
-                        float outerValOffset = 350;
+                        float outerValOffset = innerRad * 2.6;
                         float inner = innerRad * DTB_inv;
                         float outer = (innerRad + outerValOffset) * DTB_inv;
                         if(radius < (innerRad + outerValOffset) * DTB_inv)
