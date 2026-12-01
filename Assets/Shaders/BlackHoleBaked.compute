@@ -1,0 +1,224 @@
+#pragma kernel CSBake
+#pragma kernel CSMain
+
+#include "BlackHoleCommon.hlsl"
+#include "KerrGeodesic.hlsl"
+#include "BlackHoleShading.hlsl"
+#include "BakedTables.hlsl"
+
+RWTexture2D<float4> Result;
+int   _SamplesPerAxis;
+float _Exposure;
+float _BakeCamRho;                       // camera distance the tables were baked for
+
+RWStructuredBuffer<float>  _BakeR;       // written by CSBake
+RWStructuredBuffer<float4> _BakeDir;
+StructuredBuffer<float>    _TableR;      // read by CSMain (same buffers)
+StructuredBuffer<float4>   _TableDir;
+
+// ---------------------------------------------------------------------------
+// BAKE: one thread per alpha sample.
+//   _BakeR[j*N_ALPHA + i]  = areal radius where ray i has swept angle j*dphi
+//   _BakeDir[i]            = (cos psi, sin psi, status, 0)
+//                            status: 0 captured, 1 escaped, 2 timed out
+// Uses exactly the same integrator as TraceRay (step cap 0.08).
+// ---------------------------------------------------------------------------
+[numthreads(64, 1, 1)]
+void CSBake(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= N_ALPHA)
+        return;
+
+    float alphaC = AlphaCrit(_BakeCamRho);
+    float alpha = CoordToAlpha(id.x / (float)(N_ALPHA - 1), alphaC);
+
+    float sinA, cosA;
+    sincos(alpha, sinA, cosA);
+
+    // Bake frame: camera at (0,0,-rho), hole at origin, ray plane = xz.
+    float3 position  = float3(0.0, 0.0, -_BakeCamRho);
+    float3 direction = float3(sinA, 0.0, cosA);
+
+    float dphi = PHI_MAX / (N_PHI - 1);
+    float phiPrev = 0.0;      // atan2(x, -z) of the current position
+    float phiCum  = 0.0;      // unwrapped swept angle
+    float rPrev   = ArealRadius(_BakeCamRho);
+    int   nextJ   = 1;
+
+    _BakeR[id.x] = rPrev;     // j = 0
+
+    bool captured = false;
+    bool escaped  = false;
+
+    [loop]
+    for (int i = 0; i < MAX_STEPS; i++)
+    {
+        float r = length(position);
+
+        if (r <= HORIZON_RADIUS * 1.01) { captured = true; break; }
+        if (r >= ESCAPE_RADIUS && dot(position, direction) > 0.0) { escaped = true; break; }
+
+        float stepSize = 0.0625 * clamp(r * 0.02, 0.002, 0.08);
+
+        float3 a1 = GravitationalAcceleration(position, direction);
+        float3 midDir = normalize(direction + 0.5 * stepSize * a1);
+        float3 midPos = position + 0.5 * stepSize * direction;
+        float3 aMid = GravitationalAcceleration(midPos, midDir);
+
+        position += stepSize * midDir;
+        direction = normalize(direction + stepSize * aMid);
+
+        float phiNew = atan2(position.x, -position.z);
+        float dp = phiNew - phiPrev;
+        if (dp >  PI) dp -= 2.0 * PI;
+        if (dp < -PI) dp += 2.0 * PI;
+        float phiCumNew = phiCum + dp;
+        float rNew = ArealRadius(length(position));
+
+        // Record every grid angle this step passed.
+        while (nextJ < N_PHI && nextJ * dphi <= phiCumNew)
+        {
+            float t = (nextJ * dphi - phiCum) / max(phiCumNew - phiCum, 1e-12);
+            _BakeR[nextJ * N_ALPHA + id.x] = lerp(rPrev, rNew, t);
+            nextJ++;
+        }
+
+        phiPrev = phiNew;
+        phiCum = phiCumNew;
+        rPrev = rNew;
+    }
+
+    // Angles never reached: captured -> 0 (inside horizon), else last radius.
+    float fillR = captured ? 0.0 : rPrev;
+    for (; nextJ < N_PHI; nextJ++)
+        _BakeR[nextJ * N_ALPHA + id.x] = fillR;
+
+    float status = captured ? 0.0 : (escaped ? 1.0 : 2.0);
+    _BakeDir[id.x] = float4(-direction.z, direction.x, status, 0.0);
+}
+
+// ---------------------------------------------------------------------------
+// RUNTIME lookups
+// ---------------------------------------------------------------------------
+float SampleR(float u, float phi)
+{
+    float fx = saturate(u) * (N_ALPHA - 1);
+    float fy = saturate(phi / PHI_MAX) * (N_PHI - 1);
+
+    int x0 = (int)floor(fx);
+    int y0 = (int)floor(fy);
+    int x1 = min(x0 + 1, N_ALPHA - 1);
+    int y1 = min(y0 + 1, N_PHI - 1);
+    float tx = fx - x0;
+    float ty = fy - y0;
+
+    float r00 = _TableR[y0 * N_ALPHA + x0];
+    float r10 = _TableR[y0 * N_ALPHA + x1];
+    float r01 = _TableR[y1 * N_ALPHA + x0];
+    float r11 = _TableR[y1 * N_ALPHA + x1];
+
+    return lerp(lerp(r00, r10, tx), lerp(r01, r11, tx), ty);
+}
+
+float3 PerpTo(float3 v)
+{
+    float3 a = abs(v.y) < 0.9 ? float3(0, 1, 0) : float3(1, 0, 0);
+    return normalize(cross(v, a));
+}
+
+RayResult BakedTrace(float3 d)
+{
+    float3 er = normalize(_CamPos);          // from hole to camera
+    float cosA = dot(-er, d);
+    float3 tv = d + cosA * er;
+    float sinA = length(tv);
+    float alpha = atan2(sinA, cosA);
+    float3 that = sinA > 1e-6 ? tv / sinA : PerpTo(er);
+
+    float alphaC = AlphaCrit(_BakeCamRho);
+    float u = AlphaToCoord(alpha, alphaC);
+
+    // ---- accretion disk ---------------------------------------------------
+    // Ray position direction: p(phi) = cos(phi)*er + sin(phi)*that.
+    // It lies in the disk plane (y = 0) when tan(phi) = -er.y / that.y.
+    if (abs(er.y) + abs(that.y) > 1e-6)
+    {
+        float phi0 = atan2(-er.y, that.y);
+        phi0 -= floor(phi0 / PI) * PI;       // -> [0, pi)
+
+        float b = OpticalIndex(_BakeCamRho) * _BakeCamRho * sinA;   // conserved
+        float Ny = cross(er, that).y;
+        float camR = ArealRadius(_BakeCamRho);
+        float camFactor = rsqrt(max(1.0 - 2.0 * BH_MASS / camR, 1e-4));
+
+        [unroll]
+        for (int k = 0; k < 3; k++)
+        {
+            float phi = phi0 + k * PI;
+            float R = SampleR(u, phi);
+
+            if (R >= DISK_INNER_R && R <= DISK_OUTER_R)
+            {
+                float3 p = cos(phi) * er + sin(phi) * that;
+
+                float omega = sqrt(BH_MASS / (R * R * R));
+                float denom = max(1.0 + omega * b * Ny, 0.05);
+                float g = sqrt(max(1.0 - 3.0 * BH_MASS / R, 0.0)) / denom * camFactor;
+
+                RayResult r = MakeResult(HIT_DISK);
+                r.DiskHit = float2(R, atan2(p.z, p.x));
+                r.G = g;
+                return r;
+            }
+        }
+    }
+
+    // ---- sky / horizon ----------------------------------------------------
+    float fx = saturate(u) * (N_ALPHA - 1);
+    int x0 = (int)floor(fx);
+    int x1 = min(x0 + 1, N_ALPHA - 1);
+    float tx = fx - x0;
+
+    float4 a = _TableDir[x0];
+    float4 c = _TableDir[x1];
+    int status = (int)round(tx < 0.5 ? a.z : c.z);
+
+    if (status == 0) return MakeResult(HIT_HORIZON);
+    if (status == 2) return MakeResult(HIT_TIMEOUT);
+
+    float2 cs = lerp(a.xy, c.xy, tx);
+    cs /= max(length(cs), 1e-6);
+
+    RayResult r = MakeResult(HIT_SKY);
+    r.SkyDir = normalize(cs.x * er + cs.y * that);
+    return r;
+}
+
+[numthreads(8, 8, 1)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= (uint)_Resolution.x || id.y >= (uint)_Resolution.y)
+        return;
+
+    int n = max(_SamplesPerAxis, 1);
+    float exposure = _Exposure > 0.0 ? _Exposure : 1.0;
+    float3 accum = float3(0.0, 0.0, 0.0);
+
+    for (int j = 0; j < n; j++)
+    {
+        for (int i = 0; i < n; i++)
+        {
+            float2 pixel = float2(id.xy) + (float2(i, j) + 0.5) / n;
+            float2 screenPos = (pixel / _Resolution) * 2.0 - 1.0;
+
+            float x = screenPos.x * _Aspect * _TanHalfFov;
+            float y = screenPos.y * _TanHalfFov;
+
+            float3 d = normalize(_CamForward + _CamRight * x + _CamUp * y);
+
+            accum += ShadeResult(BakedTrace(d));
+        }
+    }
+
+    Result[id.xy] = float4(FinalizeColor(accum / (float)(n * n), exposure), 1.0);
+}

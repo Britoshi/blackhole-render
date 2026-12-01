@@ -31,7 +31,8 @@ void CSMain(uint3 id : SV_DispatchThreadID)
         + sinAlpha * tangent
     );
 
-    RayResult result = TraceSchwarzschild(origin, direction);
+    // The numerical tests trace without the disk (see TraceRay in KerrGeodesic.hlsl).
+    RayResult result = TraceRay(origin, direction, false);
 
     Results[id.x] = float4(
         result.HitType,
