@@ -155,8 +155,8 @@ MonoBehaviour:
     ScenePath: Assets/Scenes/SampleScene.unity
   - Label: Baked
     Enabled: 1
-    Scene: {fileID: 0}
-    ScenePath: 
+    Scene: {fileID: 102900000, guid: c042687fe5303d64fb5dbaf487dbf23a, type: 3}
+    ScenePath: Assets/Scenes/BakedScene.unity
   - Label: Screen Space
     Enabled: 1
     Scene: {fileID: 102900000, guid: b746440b5926a4b2a865789a6b884bee, type: 3}
