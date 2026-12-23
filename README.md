@@ -51,14 +51,6 @@ Measured at **1920×1080** on an **NVIDIA RTX 4080 SUPER** in Unity Editor Play 
 
 ---
 
-## Team Contributions
-* **Sammitha Thavarekere:** Implemented ray marching, camera orbit controls, ray deflection & integration testing, and co-developed baked rendering.
-* **Judy AlQabbani:** Implemented ray marching, camera orbit controls, numerical convergence, critical impact parameter validation, near-horizon testing, and performance validation.
-* **Min Jun (Brian) Kim:** Co-developed baked rendering and implemented the procedural star field, fullscreen rendering, and performance benchmarks.
-* **Mengying Jin:** Implemented the screen-space accretion disk and maintained early development documentation.
-
----
-
 ## References
 1. James, O., von Tunzelmann, E., Franklin, P., & Thorne, K. S. (2015). *Gravitational lensing by spinning black holes in astrophysics, and in the movie Interstellar*. Classical and Quantum Gravity, 32(6), 065001. [DOI: 10.1088/0264-9381/32/6/065001](https://doi.org)
 2. Bruneton, E. (2020). *Real-time High-Quality Rendering of Non-Rotating Black Holes*. [arXiv:2010.08735](https://arxiv.org)
